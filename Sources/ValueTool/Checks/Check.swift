@@ -71,7 +71,7 @@ final class Check: NSObject {
         guard await until(10, { app.page != nil && app.window != nil }) else { return expect(false, "app starts") }
         if stage == "browser" { await checkUnits(); await checkBrowser(); return event { NSApp.terminate(nil) } }
         if stage == "again" { expect(window.frame.size == NSSize(width: 950, height: 640), "the window keeps its size", window.frame) }
-        window.level = .floating; window.setFrame(NSRect(x: 40, y: 40, width: 1320, height: 848), display: true); window.orderFrontRegardless()
+        window.level = .floating; window.setFrameOrigin(NSPoint(x: 40, y: 40)); window.setContentSize(NSSize(width: 1320, height: 820)); window.orderFrontRegardless()
         isolate(page.view)
         page.view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "test")
         page.choosePhotos = { [self] in chosen }
@@ -152,6 +152,11 @@ final class Check: NSObject {
         }
         if flags.contains(.command) { return NSApp.mainMenu!.performKeyEquivalent(with: event(.keyDown)) }     // as the menu bar does
         window.makeFirstResponder(page.view); page.view.keyDown(with: event(.keyDown)); page.view.keyUp(with: event(.keyUp)); return true
+    }
+    /// For the window's own items: a background app like this one may have no active window for them to reach.
+    func windowMenu(_ title: String) -> Bool {
+        guard let item = NSApp.mainMenu!.items.lazy.flatMap({ $0.submenu!.items }).first(where: { $0.title == title }) else { return false }
+        return NSApp.sendAction(item.action!, to: window, from: item)
     }
     func menu(_ title: String) -> Bool {
         for top in NSApp.mainMenu!.items { if let i = top.submenu!.items.firstIndex(where: { $0.title == title }) { top.submenu!.performActionForItem(at: i); return true } }

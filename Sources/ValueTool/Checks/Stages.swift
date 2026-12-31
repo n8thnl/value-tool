@@ -26,8 +26,8 @@ extension Check {
             _ = try? await page.view.callAsyncJavaScript(done, contentWorld: .page)
             let asked = Date()
             last = { [self] in let s = Date().timeIntervalSince(asked); expect(s > 2.5 && s < 5, "a page that hangs delays quitting by 3 seconds at most", s) }
-            event { [self] in expect(menu("Close"), "Close is in the menu") }
-            expect(await until { !self.window.isVisible }, "Close closes the window")
+            event { [self] in expect(windowMenu("Close"), "Close is in the menu") }
+            expect(await until(10) { !self.window.isVisible }, "Close closes the window", [window.isVisible, window.isKeyWindow, window.isMainWindow, NSApp.isActive, window.attachedSheet != nil])
             event { NSApp.terminate(nil) }                // macOS does this itself, but not for an app without a Dock icon
             try? await Task.sleep(for: .milliseconds(500))
             expect(app.applicationShouldTerminate(NSApp) == .terminateLater, "asking to quit twice still waits")
