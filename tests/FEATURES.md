@@ -29,7 +29,7 @@ End-to-end tests are in `tests/e2e/` (scripts that use the page with real mouse 
 | Settings from earlier versions | photos-3, unit tests |
 | Light and dark, reduced motion | look-1 |
 | Every menu item and shortcut is there | `checkMenus` |
-| Quit saves first, waits at most 3 seconds; closing the window quits | `leave` (photos, again) |
+| Quitting and closing the window save first, and wait at most 3 seconds | `leave`, again-1, last-1 |
 | Everything is there after a restart: photos, changes, window size | again-1 |
 | A crashed page comes back; the window never leaves its page | `checkCrash`, `checkPage` |
 | Files on disk | `checkUnits` |

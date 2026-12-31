@@ -5,7 +5,7 @@
 # Needs Node and, once, `npm install`. Photos are kept in a temporary home, never where the real app keeps them.
 set -uo pipefail
 cd "${0:a:h}"
-stages=("$@"); some=$#; (( some )) || stages=(look grid rename photos again panels broken browser)
+stages=("$@"); some=$#; (( some )) || stages=(look grid rename photos again last panels broken browser)
 rm -rf coverage; mkdir -p coverage/js
 [[ -d node_modules ]] || npm install --silent || exit 1
 node tests/instrument.mjs coverage/web || exit 1
@@ -37,9 +37,9 @@ run() {                                                # stage, home
   grep -E "^FAIL|^Stage|rror:" coverage/$1.log
   grep -q "^Stage $1 passed" coverage/$1.log || { echo "Stage $1 did not pass; see coverage/$1.log"; touch coverage/failed; }
 }
-# "again" is the app opened a second time on what "photos" left behind; the rest have a home of their own, and run together
+# "again" and "last" open the app a second and third time on what "photos" left behind; the rest have a home of their own, and run together
 pids=()
-( for s in photos again; do (( $stages[(Ie)$s] )) && run $s photos; done ) & pids+=$!
+( for s in photos again last; do (( $stages[(Ie)$s] )) && run $s photos; done ) & pids+=$!
 for s in look grid rename panels broken browser; do (( $stages[(Ie)$s] )) && { run $s $s & pids+=$!; } done
 for p in $pids; do wait $p; done 2>/dev/null
 [[ -e coverage/failed ]] && failed=1

@@ -21,14 +21,19 @@ extension Check {
             await saveCoverage(page.view); window.setFrame(NSRect(x: 60, y: 60, width: 950, height: 640), display: true)      // "again" looks for this
             expect(app.applicationShouldTerminateAfterLastWindowClosed(NSApp), "closing the window quits")
             event { [self] in expect(menu("Quit Value Tool"), "Quit is in the menu") }
-        case "again":                                   // a page that never answers must not keep the app open
+        case "again":                                    // closing the window has to save the last change too; "last" looks for it
+            await saveCoverage(page.view)
+            _ = try? await page.view.callAsyncJavaScript("document.querySelector('#more').click()", contentWorld: .page)
+            event { [self] in
+                expect(windowMenu("Close"), "Close is in the menu"); expect(!window.isVisible, "Close closes the window")
+                NSApp.terminate(nil)                    // macOS does this itself, but not always for an app without a Dock icon
+            }
+        case "last":                                     // a page that never answers must not keep the app open
             await saveCoverage(page.view)
             _ = try? await page.view.callAsyncJavaScript(done, contentWorld: .page)
             let asked = Date()
             last = { [self] in let s = Date().timeIntervalSince(asked); expect(s > 2.5 && s < 5, "a page that hangs delays quitting by 3 seconds at most", s) }
-            event { [self] in expect(windowMenu("Close"), "Close is in the menu") }
-            expect(await until(10) { !self.window.isVisible }, "Close closes the window", [window.isVisible, window.isKeyWindow, window.isMainWindow, NSApp.isActive, window.attachedSheet != nil])
-            event { NSApp.terminate(nil) }                // macOS does this itself, but not for an app without a Dock icon
+            event { NSApp.terminate(nil) }
             try? await Task.sleep(for: .milliseconds(500))
             expect(app.applicationShouldTerminate(NSApp) == .terminateLater, "asking to quit twice still waits")
         default: event { NSApp.terminate(nil) }
