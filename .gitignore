@@ -1,0 +1,23 @@
+# Build output
+.build/
+dist/
+*.app/
+*.pkg
+coverage/
+node_modules/
+
+# Signing files stay on the Mac that signs
+*.provisionprofile
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+
+# Local
+.DS_Store
+.claude/
+.env*
+
+# The first prototype, kept locally only
+old-draft/

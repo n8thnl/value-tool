@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Value Tool</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23222'/><circle cx='14' cy='14' r='11' fill='%23888'/><circle cx='12' cy='12' r='6' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="style.css?v=16">
+</head>
+<body class="empty">
+<aside id="sidebar">
+  <h2>Photos</h2>
+  <ul id="studies" tabindex="-1"></ul>
+  <footer><button id="add">Add photo</button></footer>
+  <div id="edge" role="separator" aria-orientation="vertical" title="Drag to resize, double-click to reset"></div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="title">Value Tool</h1>
+    <button id="export" class="primary">Export</button>
+  </header>
+  <div id="stage">
+    <canvas id="canvas" tabindex="0" aria-label="Photo and its values"></canvas>
+    <div id="badge" hidden></div>
+    <div id="welcome">
+      <h2>Add a reference photo</h2>
+      <p>Drop a photo here to break it into simple steps of light and dark.</p>
+      <div><button id="choose" class="primary">Choose photo</button> <button id="example">Try an example</button></div>
+    </div>
+  </div>
+  <div id="tones">
+    <div id="steps" role="group" aria-label="Number of tones"><button id="fewer" title="Remove a tone ([)" aria-label="Remove a tone">−</button><button id="more" title="Add a tone (])" aria-label="Add a tone">+</button></div>
+    <div id="scale" role="group" aria-label="Tones, dark to light"></div>
+  </div>
+</main>
+
+<aside id="inspector">
+  <section>
+    <h2>Tonal balance <button id="reset" title="Undo your marker changes" hidden>Reset</button></h2>
+    <canvas id="histogram" title="Drag the markers to choose where each value begins"></canvas>
+  </section>
+  <section>
+    <h2>Shapes</h2>
+    <label>Simplify <input type="range" min="0" max="1" step="0.05" data-k="simplify"></label>
+  </section>
+  <section>
+    <h2>Drawing grid</h2>
+    <label>Show grid <input type="checkbox" data-k="grid.on"></label>
+    <label id="columnsRow">Columns <input type="number" min="1" max="30" data-k="grid.columns"></label>
+  </section>
+  <details id="advanced">
+    <summary>Advanced</summary>
+    <label>Value steps <select data-k="split"><option value="auto">Auto<option value="even">Even<option value="custom">Custom</select></label>
+    <label>Edges <select data-k="edges"><option>Natural<option>Angular<option>Curved</select></label>
+    <label>Palette <select data-k="palette" id="palette"></select></label>
+    <label>Show outlines <input type="checkbox" data-k="outlines"></label>
+    <div id="gridAdvanced">
+      <h2>Grid</h2>
+      <label>Square cells <input type="checkbox" data-k="grid.square"></label>
+      <label id="rowsRow">Rows <input type="number" min="1" max="30" data-k="grid.rows"></label>
+      <label>Diagonals <input type="checkbox" data-k="grid.diagonals"></label>
+      <label>Labels <input type="checkbox" data-k="grid.labels"></label>
+      <label>Line colour <select data-k="grid.colour"><option>White<option>Black<option>Red<option>Cyan<option>Yellow</select></label>
+      <label>Line width <input type="range" min="0.5" max="5" step="0.5" data-k="grid.width"></label>
+      <label>Clicking a cell <select data-k="grid.action"><option value="Zoom">Zooms in<option value="Isolate">Isolates it<option value="Nothing">Picks its value</select></label>
+    </div>
+  </details>
+</aside>
+
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<script src="app.js?v=19" type="module"></script>
+</body>
+</html>
