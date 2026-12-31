@@ -16,7 +16,12 @@ const mouse = async (points, more = {}) => {             // waits until the page
 };
 const click = (el, more) => mouse([middle(el)], more);
 const KEYS = { Enter: [36, '\r'], Escape: [53, '\x1b'], ArrowLeft: [123, '\uF702'], ArrowRight: [124, '\uF703'], ArrowDown: [125, '\uF701'], ArrowUp: [126, '\uF700'] };
-const key = async (k, more = {}) => { const used = await native('key', { code: KEYS[k]?.[0] ?? 0, text: KEYS[k]?.[1] ?? k, ...more }); await wait(60); return used; };
+const key = async (k, more = {}) => {                    // waits until the page has seen the key go up; the menu bar takes Command keys
+  let up = false; const see = () => { up = true; }; addEventListener('keyup', see, true);
+  const used = await native('key', { code: KEYS[k]?.[0] ?? 0, text: KEYS[k]?.[1] ?? k, ...more });
+  if (!more.mods?.includes('cmd') && !await until(() => up, 3000)) await check(`the ${k} key reaches the page`, false);
+  removeEventListener('keyup', see, true); await wait(60); return used;
+};
 const menu = async title => { const found = await native('menu', { title }); await wait(80); return found; };
 const set = async (k, v) => {                          // as a person would leave the control
   const el = q(`[data-k="${k}"]`);
