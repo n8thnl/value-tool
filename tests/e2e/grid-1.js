@@ -11,7 +11,7 @@ await changes('cells need not be square', () => set('grid.square', false)); chec
 await changes('Diagonals', () => set('grid.diagonals', true)); await changes('no labels', () => set('grid.labels', false)); await set('grid.labels', true); await set('grid.diagonals', false);
 for (const c of ['Black', 'Red', 'Cyan', 'Yellow', 'White']) await changes(`${c} lines`, () => set('grid.colour', c));
 await changes('Line width', () => set('grid.width', 5)); await set('grid.width', 1.5); await set('grid.square', true); await settled();
-{ const h = canvas.clientHeight; const was = picture(); await native('resize', { w: 1320, h: 640 }); await wait(200); await set('grid.columns', 30); check('labels are left out where rows are too thin', picture() !== was); await set('grid.columns', 4); await native('resize', { w: 1320, h: 820 }); await wait(200); check('the picture refits when the window changes', canvas.clientHeight === h); }
+{ const h = canvas.clientHeight; const was = picture(); await native('resize', { w: 1320, h: 640 }); await wait(200); await set('grid.columns', 30); check('labels are left out where rows are too thin', picture() !== was); await set('grid.columns', 4); await native('resize', { w: 1320, h: 820 }); await checkUntil('the picture refits when the window changes', () => canvas.clientHeight === h && canvas.height === h * devicePixelRatio, () => [h, canvas.clientHeight, canvas.height]); }
 
 // A cell
 const spot = right(.35, .45), whole = picture(); q('#badge').hidden || check('no cell is open', false);

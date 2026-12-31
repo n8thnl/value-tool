@@ -69,11 +69,10 @@ check('blocks are labelled with their share, which adds up to all of it', (() =>
   check('Reset during a drag wins', get('split') === 'auto' && markers().every((x, i) => Math.abs(x - c[i]) < .01), [c, markers()]);
 
   // Reduced motion: no trailing
-  const real = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
-  Object.defineProperty(MediaQueryList.prototype, 'matches', { configurable: true, get() { return this.media.includes('reduced-motion') || real.get.call(this); } });
+  lessMotion = true;
   fire('pointerdown', c[0]); fire('pointermove', c[0] - .1); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   check('with reduced motion a marker moves at once', Math.abs(markers()[0] - c[0] + .1) < .012, [c, markers()]); fire('pointerup', c[0]);
-  Object.defineProperty(MediaQueryList.prototype, 'matches', real); delete q('#histogram').setPointerCapture; await click('#reset'); await settled();
+  lessMotion = false; delete q('#histogram').setPointerCapture; await click('#reset'); await settled();
 }
 
 // Highlighting a tone

@@ -26,6 +26,11 @@ const set = async (k, v) => {                          // as a person would leav
 };
 const get = k => { const el = q(`[data-k="${k}"]`); return el.type === 'checkbox' ? el.checked : el.value; };
 
+// Whether the system asks for less motion is up to the test, not the Mac it runs on
+window.lessMotion = false;
+{ const real = window.realMatches ??= Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches');
+  Object.defineProperty(MediaQueryList.prototype, 'matches', { configurable: true, get() { return this.media.includes('reduced-motion') ? lessMotion : real.get.call(this); } }); }
+
 // Pictures, read back from the canvas in screen points
 const canvas = q('#canvas'), stageAt = (x, y) => [...canvas.getContext('2d').getImageData(Math.round(x * devicePixelRatio), Math.round(y * devicePixelRatio), 1, 1).data.slice(0, 3)];
 const picture = () => canvas.toDataURL(), near = (a, b, e = 6) => a.every((v, i) => Math.abs(v - b[i]) <= e);
