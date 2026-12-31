@@ -13,9 +13,8 @@ die() { echo "error: $*" >&2; exit 1; }
 read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-flags=()
 if [[ -n "$TEST" ]]; then
-  BUNDLE_ID="${TEST_ID:-local.valuetool.sandboxtest}" OUT="$OUT/test" flags=(-Xswiftc -DCHECKS)
+  BUNDLE_ID="${TEST_ID:-local.valuetool.sandboxtest}" OUT="$OUT/test"
 else
   # The profile ties the bundle ID to the team, and names the certificates that may sign.
   for p in appstore/*.provisionprofile(N) ~/Downloads/*.provisionprofile(Nom); do
@@ -42,8 +41,8 @@ fi
 app="$OUT/Value Tool.app"
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 for arch in arm64 x86_64; do
-  swift build -c release --triple $arch-apple-macosx14.0 --scratch-path "$OUT/obj" ${flags[@]}
-  cp "$(swift build -c release --triple $arch-apple-macosx14.0 --scratch-path "$OUT/obj" ${flags[@]} --show-bin-path)/ValueTool" "$work/$arch"
+  swift build -c release --triple $arch-apple-macosx14.0 --scratch-path "$OUT/obj"
+  cp "$(swift build -c release --triple $arch-apple-macosx14.0 --scratch-path "$OUT/obj" --show-bin-path)/ValueTool" "$work/$arch"
 done
 lipo -create "$work/arm64" "$work/x86_64" -output "$app/Contents/MacOS/ValueTool"
 strip -S -x "$app/Contents/MacOS/ValueTool"                # no debug info, which holds paths on this Mac

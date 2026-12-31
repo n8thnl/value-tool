@@ -77,6 +77,7 @@ final class Check: NSObject {
         page.choosePhotos = { [self] in chosen }
         page.chooseExport = { [self] name in saveAs = name; return exportTo }
         expect(await until { page.isReady }, "\(stage): page starts")
+        if scripts().isEmpty { expect(false, "\(stage) has scripts") }
         for (n, script) in scripts().enumerated() {
             if n > 0 { page.load(); expect(await until { page.isReady }, "\(stage): page restarts") }
             await play(script, in: page.view)
