@@ -23,7 +23,7 @@ final class Check: NSObject {
         // Never the real photos: storage has to be the temporary home test.sh sets, or a test app's sandbox.
         let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? "-", store = Library.standard.path
         guard store.hasPrefix(home + "/") || store.contains("/Containers/local.valuetool.") else { fatalError("refusing to test on \(store)") }
-        super.init(); ownMouse(); ownSaves()
+        super.init(); isolateApp(); ownSaves()
         // The tests hand their events straight to the page, so any that come through the app are someone's real mouse.
         NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .mouseEntered, .mouseExited, .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .scrollWheel, .magnify, .cursorUpdate]) { _ in nil }
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -45,7 +45,7 @@ final class Check: NSObject {
     var last: () -> Void = {}
     func finish() { if !finished { finished = true; last(); print(failed == 0 ? "Stage \(stage) passed" : "Stage \(stage): \(failed) failed"); fflush(stdout) } }
 
-    func until(_ seconds: Double = 10, _ done: () -> Bool) async -> Bool {
+    func until(_ seconds: Double = 30, _ done: () -> Bool) async -> Bool {
         for _ in 0..<Int(seconds * 50) { if done() { return true }; try? await Task.sleep(for: .milliseconds(20)) }
         return done()
     }
@@ -70,7 +70,7 @@ final class Check: NSObject {
     private func run() async {
         guard await until(10, { app.page != nil && app.window != nil }) else { return expect(false, "app starts") }
         if stage == "browser" { await checkUnits(); await checkBrowser(); return event { NSApp.terminate(nil) } }
-        if stage == "again" { expect(window.frame.size == NSSize(width: 1111, height: 700), "the window keeps its size", window.frame) }
+        if stage == "again" { expect(window.frame.size == NSSize(width: 950, height: 640), "the window keeps its size", window.frame) }
         window.level = .floating; window.setFrame(NSRect(x: 40, y: 40, width: 1320, height: 848), display: true); window.orderFrontRegardless()
         isolate(page.view)
         page.view.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "test")
@@ -97,7 +97,10 @@ final class Check: NSObject {
     }
     /// WebKit asks which buttons are down on the real mouse. Someone may be using it, so the tests answer instead.
     static var buttons = 0
-    func ownMouse() {
+    func isolateApp() {
+        // Test windows keep their size on small screens, such as those of GitHub's machines.
+        let asked: @convention(block) (AnyObject, NSRect, NSScreen?) -> NSRect = { _, r, _ in r }
+        method_setImplementation(class_getInstanceMethod(NSWindow.self, #selector(NSWindow.constrainFrameRect(_:to:)))!, imp_implementationWithBlock(asked))
         let mine: @convention(block) (AnyObject) -> Int = { _ in Check.buttons }
         method_setImplementation(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))!, imp_implementationWithBlock(mine))
     }

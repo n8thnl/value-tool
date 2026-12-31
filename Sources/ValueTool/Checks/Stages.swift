@@ -18,7 +18,7 @@ extension Check {
         switch stage {
         case "photos":                                   // straight after a change, which has to be saved first
             _ = try? await page.view.callAsyncJavaScript("document.querySelector('#more').click()", contentWorld: .page)
-            await saveCoverage(page.view); window.setFrame(NSRect(x: 60, y: 60, width: 1111, height: 700), display: true)      // "again" looks for this
+            await saveCoverage(page.view); window.setFrame(NSRect(x: 60, y: 60, width: 950, height: 640), display: true)      // "again" looks for this
             expect(app.applicationShouldTerminateAfterLastWindowClosed(NSApp), "closing the window quits")
             event { [self] in expect(menu("Quit Value Tool"), "Quit is in the menu") }
         case "again":                                   // a page that never answers must not keep the app open
@@ -27,10 +27,13 @@ extension Check {
             let asked = Date()
             last = { [self] in let s = Date().timeIntervalSince(asked); expect(s > 2.5 && s < 5, "a page that hangs delays quitting by 3 seconds at most", s) }
             let twice = Timer(timeInterval: 0.5, repeats: false) { [self] _ in
-                MainActor.assumeIsolated { expect(app.applicationShouldTerminate(NSApp) == .terminateLater, "asking to quit twice still waits") }
+                MainActor.assumeIsolated {
+                    expect(!window.isVisible, "Close closes the window")
+                    expect(app.applicationShouldTerminate(NSApp) == .terminateLater, "asking to quit twice still waits")
+                }
             }
             RunLoop.main.add(twice, forMode: .common)
-            event { [self] in expect(menu("Close") && !window.isVisible, "Close closes the window"); NSApp.terminate(nil) }
+            event { [self] in expect(menu("Close"), "Close is in the menu"); NSApp.terminate(nil) }
         default: event { NSApp.terminate(nil) }
         }
         try? await Task.sleep(for: .seconds(8)); expect(false, "the app quits"); finish(); exit(1)

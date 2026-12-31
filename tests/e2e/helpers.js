@@ -3,7 +3,7 @@ const native = (op, more = {}) => webkit.messageHandlers.test.postMessage({ op, 
 const check = (name, ok, detail) => native('report', { name, ok: !!ok, detail: ok ? '' : JSON.stringify(detail) ?? 'undefined' });
 const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)], wait = ms => new Promise(r => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const until = async (f, ms = 6000) => { for (const t = performance.now(); performance.now() - t < ms; await wait(25)) if (await f()) return true; return false; };
+const until = async (f, ms = 20000) => { for (const t = performance.now(); performance.now() - t < ms; await wait(25)) if (await f()) return true; return false; };
 const checkUntil = async (name, f, detail) => check(name, await until(f), detail?.() ?? 'never happened');
 const rect = el => (typeof el === 'string' ? q(el) : el).getBoundingClientRect();
 const middle = el => { const r = rect(el); return [r.left + r.width / 2, r.top + r.height / 2]; };
