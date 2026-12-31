@@ -1,0 +1,1 @@
+await ready(); check('a name still being typed when quitting is kept', q('#title').textContent === 'Kept name', q('#title').textContent); check('so is the panel width', q('#sidebar').offsetWidth === 260);

@@ -1,22 +1,9 @@
+import { PALETTES, cellRect, cellSize, clamp, colName, defaults, fileName, ramp, readSettings, rowCount, shareBelow, stemLength, valueAt } from './model.js?v=1';
+
 const $ = s => document.querySelector(s);
 const APP = 'Value Tool', MAX = 1100, HIGHLIGHT = '#2aa7d8', MARGIN = 26, PANE_GAP = 2;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const PALETTES = {
-  'Grey': [[0, 0, 0], [255, 255, 255]],
-  'Sepia': [[38, 24, 14], [150, 108, 70], [250, 240, 220]],
-  'Indigo': [[14, 18, 48], [82, 104, 168], [238, 243, 252]],
-  'Verdaccio': [[28, 34, 24], [118, 128, 94], [240, 240, 218]],
-  'Sanguine': [[58, 14, 10], [182, 84, 58], [253, 236, 222]],
-  'Warm Light, Cool Shadow': [[20, 30, 62], [124, 110, 132], [255, 232, 178]],
-};
 const GRID_COLOURS = { White: '#fff', Black: '#000', Red: '#eb3329', Cyan: '#1abfe6', Yellow: '#ffd91a' };
 const stage = $('#canvas'), hist = $('#histogram');
-
-// split: 'auto' lets the engine place the steps, 'even' spaces them equally, 'custom' uses thresholds.
-const defaults = () => ({
-  levels: 3, split: 'auto', thresholds: [], simplify: 0.3, edges: 'Curved', palette: 'Grey', outlines: false,
-  grid: { on: false, columns: 4, square: true, rows: 5, diagonals: false, labels: true, colour: 'White', width: 1.5, action: 'Zoom' },
-});
 
 let studies = [], current = null, settings = defaults();
 let base = null, result = null;                        // photo at working size, last render
@@ -34,7 +21,7 @@ const dbReady = mac ? null : new Promise((ok, no) => {
 });
 async function store(mode, fn) {
   const tx = (await dbReady).transaction('studies', mode), req = fn(tx.objectStore('studies'));
-  return new Promise((ok, no) => { tx.oncomplete = () => ok(req.result); tx.onerror = tx.onabort = () => no(tx.error); });
+  return new Promise((ok, no) => { tx.oncomplete = () => ok(req.result); tx.onabort = () => no(tx.error); });
 }
 async function save(s) {
   if (!mac) return store('readwrite', o => o.put(s));
@@ -53,20 +40,10 @@ async function photoOf(s) {
 const put = s => save(s).catch(e => toast(`Couldn’t save this photo: ${e.message}`));
 let saveTimer;
 function saveSoon() {
-  const s = current; if (!s) return;
+  const s = current;
   s.settings = structuredClone(settings);
   clearTimeout(saveTimer); saveTimer = setTimeout(() => put(s), 400);
 }
-// Reads settings saved by any earlier version, dropping options that no longer exist.
-function readSettings(s = {}) {
-  const d = defaults(), pick = (from, base) => Object.fromEntries(Object.keys(base).map(k => [k, from?.[k] ?? base[k]]));
-  const out = { ...pick(s, d), grid: pick(s.grid, d.grid), thresholds: [...(s.thresholds ?? [])] };
-  if (!s.split && out.thresholds.length) out.split = 'custom';
-  if (out.split === 'custom' && out.thresholds.length !== out.levels - 1) out.split = 'auto';
-  if (out.split !== 'custom') out.thresholds = [];
-  return out;
-}
-
 // ---------- Rendering ----------
 const worker = new Worker('engine.js?v=6');
 let busy = false, next = null, wanted = null;          // requests made while busy collapse into the latest
@@ -113,21 +90,17 @@ function prepare(r) {
   for (const l of r.labels) r.share[l] += 1 / r.labels.length;
   r.below = new Float64Array(257);                     // share of the photo darker than each of 256 steps
   r.histogram.forEach((v, i) => { r.below[i + 1] = r.below[i] + v; });
-  const all = r.below[256] || 1; for (let i = 0; i <= 256; i++) r.below[i] /= all;
+  const all = r.below[256]; for (let i = 0; i <= 256; i++) r.below[i] /= all;
   return r;
 }
 function recolour() {                                   // palette changes don't need the engine
-  const s = PALETTES[settings.palette], n = result.swatches.length;
-  result.swatches = Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1) * (s.length - 1), k = Math.min(Math.floor(t), s.length - 2);
-    return s[k].map((a, c) => Math.round(a + (s[k + 1][c] - a) * (t - k)));
-  });
+  result.swatches = ramp(settings.palette, result.swatches.length);
 }
 function saveThumb(r) {
   const c = document.createElement('canvas'), k = 96 / Math.max(r.w, r.h); c.width = Math.max(1, r.w * k); c.height = Math.max(1, r.h * k);
   drawPicture(c.getContext('2d'), r, { x: 0, y: 0, w: c.width, h: c.height });
   current.thumb = c.toDataURL();
-  const img = document.querySelector(`#studies li[data-id="${current.id}"] img`); if (img) img.src = current.thumb;
+  document.querySelector(`#studies li[data-id="${current.id}"] img`).src = current.thumb;
   saveSoon();
 }
 
@@ -155,16 +128,8 @@ function drawPicture(x, r, R, photo = null, unit = 1) {
   }
   x.restore();
 }
-// Square cells are sized by the column count; the bottom row is cut off where the picture ends.
-const cellSize = aspect => ({ w: 1 / settings.grid.columns, h: settings.grid.square ? aspect / settings.grid.columns : 1 / settings.grid.rows });
-const rowCount = aspect => settings.grid.square ? Math.max(1, Math.ceil(settings.grid.columns / aspect - .001)) : settings.grid.rows;
-const colName = i => i < 26 ? String.fromCharCode(65 + i) : 'A' + colName(i - 26);
-function cellRect(cell, aspect) {                       // in fractions of the picture
-  const s = cellSize(aspect), y = cell.row * s.h;
-  return { x: cell.col * s.w, y, w: s.w, h: Math.min(1, y + s.h) - y };
-}
 function drawGrid(x, R, unit, ink) {
-  const g = settings.grid, s = cellSize(R.w / R.h), cw = s.w * R.w, ch = s.h * R.h, rows = rowCount(R.w / R.h);
+  const g = settings.grid, s = cellSize(g, R.w / R.h), cw = s.w * R.w, ch = s.h * R.h, rows = rowCount(g, R.w / R.h);
   const stroke = width => {                             // light lines get a dark edge so they show on white
     if (g.colour === 'White' || g.colour === 'Yellow') { x.strokeStyle = '#0009'; x.lineWidth = (width + 1.3) * unit; x.stroke(); }
     x.strokeStyle = GRID_COLOURS[g.colour]; x.lineWidth = width * unit; x.stroke();
@@ -192,7 +157,7 @@ function drawGrid(x, R, unit, ink) {
   x.restore();
 }
 function fitCanvas(c) {
-  const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  const d = devicePixelRatio, w = c.clientWidth, h = c.clientHeight;
   if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
   const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h); return { x, w, h };
 }
@@ -208,7 +173,7 @@ const paneAt = p => panes().find(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.
 function imageRect(b) {
   const a = result.w / result.h, aw = Math.max(40, b.w - 2 * MARGIN), ah = Math.max(40, b.h - 2 * MARGIN), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
   if (zoomedCell()) {
-    const u = cellRect(focus, a), W = Math.min(aw / u.w, ah / u.h * a), H = W / a;
+    const u = cellRect(settings.grid, focus, a), W = Math.min(aw / u.w, ah / u.h * a), H = W / a;
     return { x: cx - (u.x + u.w / 2) * W, y: cy - (u.y + u.h / 2) * H, w: W, h: H };
   }
   const W = Math.min(aw, ah * a) * zoom, H = W / a;
@@ -222,7 +187,7 @@ function drawStage() {
     const R = imageRect(b);
     x.save(); x.beginPath(); x.rect(b.x, b.y, b.w, b.h); x.clip();
     if (focus) {                                        // show only the chosen cell
-      const u = cellRect(focus, result.w / result.h);
+      const u = cellRect(settings.grid, focus, result.w / result.h);
       x.beginPath(); x.rect(R.x + u.x * R.w, R.y + u.y * R.h, u.w * R.w, u.h * R.h); x.clip();
     }
     drawPicture(x, result, R, b.photo ? base : null, 1);
@@ -326,14 +291,9 @@ function paint() {
 // The strip of tones. Block widths come straight from the histogram and the live markers, so the strip
 // moves in step with them instead of waiting for a render. Dividers between blocks can be dragged.
 const BLOCK = 22, GAP = 4;                              // narrowest block and divider width; matches style.css
-const shareBelow = t => { const p = clamp(t, 0, 1) * 256, i = Math.min(255, Math.floor(p)), b = result.below; return b[i] + (b[i + 1] - b[i]) * (p - i); };
-function valueAt(share) {                               // the inverse of shareBelow
-  const b = result.below; let i = 0; while (i < 255 && b[i + 1] < share) i++;
-  return (i + clamp((share - b[i]) / (b[i + 1] - b[i] || 1), 0, 1)) / 256;
-}
 function paintScale() {
   const strip = $('#scale'); if (!result) return strip.replaceChildren();
-  const n = result.swatches.length, edges = [0, ...liveCuts().map(shareBelow), 1];
+  const n = result.swatches.length, edges = [0, ...liveCuts().map(t => shareBelow(result.below, t)), 1];
   while (strip.children.length > 2 * n - 1) strip.lastChild.remove();
   while (strip.children.length < 2 * n - 1) {
     const i = strip.children.length >> 1;
@@ -401,6 +361,7 @@ async function open(s) {
 async function add(blob, name) {
   try { (await createImageBitmap(blob)).close(); } catch { return toast(`“${name}” isn’t an image ${APP} can open.`); }
   const study = { id: crypto.randomUUID(), name, created: Date.now(), settings: structuredClone(settings), blob };
+  await loaded;                                         // or the list being read would replace this photo
   if (study.settings.split === 'custom') Object.assign(study.settings, { split: 'auto', thresholds: [] });
   studies.unshift(study); await put(study); await open(study);
 }
@@ -417,7 +378,7 @@ async function remove(s) {
 // double-click, and so does Return in the list. Return or leaving the box saves, Escape doesn't.
 let doubleClick = 500, soon = 0, press = null;          // milliseconds; the Mac app passes on the system's own setting
 const notSoon = () => clearTimeout(soon);
-const renameSoon = (s, li) => { soon = setTimeout(() => { if (s === current) rename(s, li); }, doubleClick); };
+const renameSoon = (s, li) => { soon = setTimeout(() => rename(s, li), doubleClick); };
 const strayed = e => press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4;   // a drag, not a click
 addEventListener('pointerdown', e => { notSoon(); press = { x: e.clientX, y: e.clientY }; }, true);
 addEventListener('keydown', notSoon, true);
@@ -428,7 +389,6 @@ $('#studies').addEventListener('keydown', e => {
   e.preventDefault(); rename(current, li);
 });
 const composing = e => e.isComposing || e.keyCode === 229;   // Return that confirms input-method text; Safari only sets the code
-const EXTENSION = /\.(jpe?g|png|hei[cf]|gif|tiff?|webp|avif|bmp|svg|psd|dng|raw|cr[23]|nef|arw|pdf)$/i;
 const ruler = document.createElement('canvas').getContext('2d');
 
 let endRename = () => {};                               // saves and closes the box, if one is open
@@ -437,9 +397,9 @@ function rename(s, host) {
   endRename();
   const i = Object.assign(document.createElement('input'), { className: 'rename', value: s.name, ariaLabel: 'Photo name', spellcheck: false });
   const end = (keep, back) => {
-    if (endRename !== save) return; endRename = () => {};
+    if (endRename !== save) return; endRename = () => {};     // some browsers send a blur as the box goes
     const name = i.value.trim().replace(/\s+/g, ' '); i.remove();
-    if (keep && name && name !== s.name) { s.name = name; if (studies.includes(s)) put(s); }
+    if (keep && name && name !== s.name) { s.name = name; put(s); }
     paintList(); paint();
     if (back) $('#studies').focus({ preventScroll: true });
   };
@@ -455,7 +415,7 @@ function rename(s, host) {
   };
   i.onblur = save;
   if (host === $('#title')) host.replaceChildren(i); else host.append(i);
-  fit(); i.focus(); i.setSelectionRange(0, s.name.replace(EXTENSION, '').length || s.name.length);
+  fit(); i.focus(); i.setSelectionRange(0, stemLength(s.name));
 }
 $('#title').onclick = e => { if (!e.target.matches('input')) rename(current, $('#title')); };
 
@@ -480,8 +440,8 @@ stage.onpointerup = e => {
   const R = imageRect(pane), u = (p.x - R.x) / R.w, v = (p.y - R.y) / R.h;
   if (u < 0 || v < 0 || u >= 1 || v >= 1) { if (highlight != null) pick(highlight); return; }
   if (settings.grid.on && settings.grid.action !== 'Nothing') {
-    const a = result.w / result.h, s = cellSize(a);
-    focus = { col: Math.min(Math.floor(u / s.w), settings.grid.columns - 1), row: Math.min(Math.floor(v / s.h), rowCount(a) - 1) }; paint();
+    const a = result.w / result.h, s = cellSize(settings.grid, a);
+    focus = { col: Math.min(Math.floor(u / s.w), settings.grid.columns - 1), row: Math.min(Math.floor(v / s.h), rowCount(settings.grid, a) - 1) }; paint();
   } else pick(result.labels[Math.floor(v * result.h) * result.w + Math.floor(u * result.w)]);
 };
 function zoomAt(p, to) {                                // keeps the point under the pointer still
@@ -505,7 +465,7 @@ addEventListener('keydown', e => {
   if (!result || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input, select')) return;
   const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (move && focus) {
-    focus = { col: clamp(focus.col + move[0], 0, settings.grid.columns - 1), row: clamp(focus.row + move[1], 0, rowCount(result.w / result.h) - 1) };
+    focus = { col: clamp(focus.col + move[0], 0, settings.grid.columns - 1), row: clamp(focus.row + move[1], 0, rowCount(settings.grid, result.w / result.h) - 1) };
     e.preventDefault(); return paint();
   }
   if (e.key === 'Escape') { if (focus) { focus = null; paint(); } else if (highlight != null) pick(highlight); }
@@ -530,7 +490,7 @@ const stripDrag = {
     const { x, w } = across(e, $('#scale')), n = result.swatches.length;
     return (x - (i + 1) * BLOCK - (i + .5) * GAP) / Math.max(1, w - n * BLOCK - (n - 1) * GAP);
   },
-  from: t => shareBelow(t), to: p => valueAt(p), reach: 1, lag: () => DRAG.base + DRAG.extra * .3,
+  from: t => shareBelow(result.below, t), to: p => valueAt(result.below, p), reach: 1, lag: () => DRAG.base + DRAG.extra * .3,
 };
 let cut = null;                                         // the marker being moved, or still settling
 function draggable(el, which, kind) {
@@ -554,7 +514,7 @@ function draggable(el, which, kind) {
   el.addEventListener('pointerup', release); el.addEventListener('pointercancel', release);
 }
 function glide(now) {
-  if (!cut) return; cut.frame = 0;
+  cut.frame = 0;
   if (!result || settings.thresholds !== cut.mine) { cut = null; return paint(); }   // reset, or another photo opened
   const { i, t, kind, goal, lo, hi } = cut, dt = clamp((now - cut.time) / 1000, 0, .05); cut.time = now;
   const left = (goal - cut.pos) * Math.exp(-dt / kind.lag(cut.pos)), done = calm.matches || Math.abs(left) < .001;
@@ -575,11 +535,6 @@ new ResizeObserver(() => { drawStage(); drawHistogram(); }).observe($('#stage'))
 matchMedia('(prefers-color-scheme: dark)').onchange = paint;
 
 // ---------- Export: photo and values in one image ----------
-function fileName(s) {                                  // without what Macs or Windows refuse, or a leading dot, which hides a file
-  s = s.replace(/[\/\\:*?"<>|\x00-\x1f\x7f]+/g, '-').replace(/^[.\s]+/, '');
-  const c = [...s]; while (new TextEncoder().encode(c.join('')).length > 200) c.pop();
-  return c.join('').trim() || 'Photo';
-}
 $('#export').onclick = () => {
   if (!result) return;
   endRename();
@@ -593,7 +548,7 @@ $('#export').onclick = () => {
   });
   const name = `${fileName(current.name)} – ${APP}.png`;
   c.toBlob(async b => {
-    if (mac) return mac.postMessage({ op: 'export', name, data: await base64(b) }).catch(e => toast(`Couldn’t export: ${e.message ?? e}`));
+    if (mac) { try { await mac.postMessage({ op: 'export', name, data: await base64(b) }); } catch (e) { toast(`Couldn’t export: ${e.message}`); } return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   });
@@ -629,9 +584,8 @@ function still() {
 }
 
 // ---------- Start ----------
-try { studies = (await loadAll()).sort((a, b) => b.created - a.created); }
-catch { toast('Saved photos couldn’t be read, so changes may not be kept.'); }
-await open(studies[0] || null);
+const loaded = loadAll().then(all => { studies = all.sort((a, b) => b.created - a.created); }, () => toast('Saved photos couldn’t be read, so changes may not be kept.'));
+await loaded; await open(studies[0] || null);
 if (mac) {
   globalThis.valueTool = {                              // called by the app's menus, Dock and Quit
     async open(files) { for (const f of files) await add(await (await fetch(f.url)).blob(), f.name); },

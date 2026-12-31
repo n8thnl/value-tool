@@ -13,9 +13,9 @@ die() { echo "error: $*" >&2; exit 1; }
 read_plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
-flags=(-Xswiftc -DAPPSTORE)
+flags=()
 if [[ -n "$TEST" ]]; then
-  BUNDLE_ID="${TEST_ID:-local.valuetool.sandboxtest}" OUT="$OUT/test" flags=()
+  BUNDLE_ID="${TEST_ID:-local.valuetool.sandboxtest}" OUT="$OUT/test" flags=(-Xswiftc -DCHECKS)
 else
   # The profile ties the bundle ID to the team, and names the certificates that may sign.
   for p in appstore/*.provisionprofile(N) ~/Downloads/*.provisionprofile(Nom); do

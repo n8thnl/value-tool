@@ -85,17 +85,10 @@ func makeMenu(_ d: AppDelegate) -> NSMenu {
 }
 
 MainActor.assumeIsolated {
-    let app = NSApplication.shared
-    #if !APPSTORE
-    let args = CommandLine.arguments
-    if let i = args.firstIndex(of: "--check"), i + 1 < args.count {
-        app.setActivationPolicy(.accessory)
-        let check = Check(out: URL(fileURLWithPath: args[i + 1]))
-        Task { exit(await check.run() ? 0 : 1) }
-        return app.run()
-    }
+    let app = NSApplication.shared, delegate = AppDelegate()
+    #if CHECKS                                          // only in the copy test.sh makes
+    Check.current = Check(delegate)
     #endif
-    let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.regular)
     app.mainMenu = makeMenu(delegate)

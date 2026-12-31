@@ -48,7 +48,7 @@ final class Page: NSObject {
         _ = try? await view.callAsyncJavaScript("await valueTool.flush()", contentWorld: .page)
     }
 
-    fileprivate func export(_ data: Data, name: String) async throws {
+    private func export(_ data: Data, name: String) async throws {
         var target: URL?
         if let chooseExport { target = chooseExport(name) } else {
             let panel = NSSavePanel()
